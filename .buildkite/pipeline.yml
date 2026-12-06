@@ -1,0 +1,26 @@
+agents:
+  queue: default
+
+# Attach the hosted cache volume; setup-go keeps Go caches under /cache/bkcache/setup-go.
+cache:
+  name: "go-cache-v2"
+  paths:
+    - ".buildkite/cache-volume"
+
+steps:
+  - label: ":go: Test"
+    key: check
+    env:
+      # Hosted agent images preset MISE_DATA_DIR=/mise on ephemeral rootfs;
+      # point it at the attached cache volume so mise and Go persist across builds.
+      MISE_DATA_DIR: "/cache/bkcache/mise"
+    plugins:
+      - setup-go#v0.1.1:
+          mise-version: "2026.12.3"
+    # `-trimpath` keeps GOCACHE hits stable across ephemeral `/buildkite/builds/<agent-id>/...`
+    # checkout paths, and `-vet=all` runs the full `go vet` suite inside the `-race` build graph.
+    command: |
+      unformatted=$$(gofmt -l .)
+      if [[ -n "$$unformatted" ]]; then echo "Not gofmt-formatted:"; echo "$$unformatted"; exit 1; fi
+      go test -trimpath -vet=all -race ./...
+    timeout_in_minutes: 10
