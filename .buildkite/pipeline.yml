@@ -1,0 +1,18 @@
+agents:
+  queue: default
+
+# Attach the hosted cache volume; setup-go keeps Go and its build and module caches there.
+cache: ".buildkite/cache-volume"
+
+steps:
+  - label: ":go: Test"
+    key: check
+    plugins:
+      - setup-go#v0.1.1: ~
+    # The race run executes every test, so a separate plain `go test` adds nothing.
+    command: |
+      unformatted=$$(gofmt -l .)
+      if [[ -n "$$unformatted" ]]; then echo "Not gofmt-formatted:"; echo "$$unformatted"; exit 1; fi
+      go vet ./...
+      go test -race ./...
+    timeout_in_minutes: 10
